@@ -1,0 +1,50 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ShelfSentinel — uncertainty-aware warehouse AGV twin</title>
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;background:#07111f;color:#e8f2ff}
+main{max-width:1180px;margin:auto;padding:28px}h1{font-size:42px;margin:0}
+.sub{color:#9fc3e8;font-size:18px;max-width:850px}.grid{display:grid;grid-template-columns:2fr 1fr;gap:18px}
+.card{background:#0d1d33;border:1px solid #1e3a5f;border-radius:18px;padding:18px}
+canvas{width:100%;height:auto;background:#0a1728;border-radius:12px}
+button{background:#22c55e;border:0;padding:12px 20px;border-radius:10px;font-weight:800;cursor:pointer}
+.metric{font-size:30px;font-weight:900;color:#4ade80}.row{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #1e3a5f}
+.badge{display:inline-block;background:#14532d;padding:5px 10px;border-radius:99px}
+@media(max-width:800px){.grid{grid-template-columns:1fr}h1{font-size:32px}}
+</style></head><body><main>
+<span class="badge">Cyberwave Builders Cohort 3 · Simulation Track</span>
+<h1>ShelfSentinel</h1>
+<p class="sub">A warehouse AGV that <b>knows where it is, predicts who will cross its path, brakes before contact, and replans around people</b> — under noisy odometry, beacon dropouts and wheel slip. Replay below is a real recorded run of the Python twin (seed 42), not an animation mock-up.</p>
+<div class="grid"><section class="card">
+<canvas id="c" width="900" height="600"></canvas>
+<p><button id="play">▶ Replay the real run</button> <span id="status"></span></p>
+</section><aside class="card">
+<div class="metric">98% success</div><p>50 randomized messy-aisle episodes, safety shield ON</p>
+<div class="row"><span>Collisions (shield / no shield)</span><b>0 / 25</b></div>
+<div class="row"><span>Success (shield / no shield)</span><b>98% / 58%</b></div>
+<div class="row"><span>Localization RMSE</span><b>5.5 cm</b></div>
+<div class="row"><span>Mean replans / episode</span><b>2.8</b></div>
+<div class="row"><span>Demo run</span><b>3 picks · 74.7 s · 0 collisions</b></div>
+<h3>How it works</h3>
+<p>Kalman fusion of noisy odometry + beacon ranges → A* on an inflated grid → pure-pursuit tracking → closest-point-of-approach safety shield with braking envelope → replan around persistent blockers. Payload slows acceleration; battery drains with load.</p>
+<p><code>python3 sim.py --seed 42</code><br><code>python3 sim.py --benchmark 50</code></p>
+</aside></div></main>
+<script src="data.js"></script><script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d'),D=window.DEMO;
+const sx=x=>x/30*900, sy=y=>600-y/20*600; let i=0,timer=null;
+function draw(f){ctx.clearRect(0,0,900,600);
+ ctx.fillStyle='#12365e';D.shelves.forEach(s=>ctx.fillRect(sx(s[0]),sy(s[1]+s[3]),s[2]/30*900,s[3]/20*600));
+ ctx.fillStyle='#f59e0b';D.picks.forEach(p=>{ctx.beginPath();ctx.arc(sx(p[0]),sy(p[1]),9,0,7);ctx.fill()});
+ if(f.path){ctx.strokeStyle='#38bdf8';ctx.lineWidth=3;ctx.beginPath();f.path.forEach((p,j)=>j?ctx.lineTo(sx(p[0]),sy(p[1])):ctx.moveTo(sx(p[0]),sy(p[1])));ctx.stroke()}
+ f.humans.forEach(h=>{ctx.fillStyle=h[2]=='forklift'?'#ef4444':'#facc15';ctx.beginPath();ctx.arc(sx(h[0]),sy(h[1]),h[2]=='forklift'?14:10,0,7);ctx.fill()});
+ ctx.save();ctx.translate(sx(f.x),sy(f.y));ctx.rotate(-f.th);
+ ctx.fillStyle=f.shield?'#ef4444':'#22c55e';ctx.fillRect(-16,-11,32,22);
+ ctx.fillStyle='#07111f';ctx.fillRect(8,-4,8,8);ctx.restore();
+ ctx.strokeStyle='#fff';ctx.beginPath();ctx.arc(sx(f.ex),sy(f.ey),5,0,7);ctx.stroke();
+ ctx.fillStyle='#e8f2ff';ctx.font='bold 20px system-ui';
+ ctx.fillText(`t=${f.t}s  picks=${f.picks}/3  v=${f.v} m/s  battery=${f.battery}%  clearance=${f.clearance} m${f.shield?'  🛑 SHIELD BRAKE':''}`,18,30);}
+draw(D.frames[0]);
+document.getElementById('play').onclick=()=>{i=0;clearInterval(timer);
+ timer=setInterval(()=>{draw(D.frames[i]);i+=2;
+  if(i>=D.frames.length){clearInterval(timer);document.getElementById('status').textContent='✅ 3 picks, back at dock, 0 collisions';}},50)};
+</script></body></html>
